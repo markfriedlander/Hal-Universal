@@ -1785,11 +1785,21 @@ class HalTestConsole: ObservableObject {
             return "{\"status\":\"ok\",\"command\":\"SALON_SET_SUMMARIZER\",\"summarizerModel\":\"\(jsonStringEscape(raw))\"}"
 
         } else if trimmed == "NUCLEAR_RESET" {
-            let (threads, facts, messages) = vm.memoryStore.clearAllConversationData()
+            // FRESH INSTALL. Wipe the ENTIRE database (every unified_content row —
+            // conversation, document, source_code, lab_reference — plus threads,
+            // artifacts, sources, self_knowledge, and the caches) and rebuild an empty
+            // schema. "Nuclear reset" must mean a byte-identical blank slate so both apps
+            // can be pinned to the same state for parity — anything less is not a reset.
+            // It previously called clearAllConversationData(), which cleared only
+            // conversation rows and PRESERVED documents + self-knowledge, leaving stale
+            // document chunks in RAG that polluted every assembled prompt. The real
+            // full-wipe (performNuclearReset → close + delete files + reinit) already
+            // existed; the verb was wired to the wrong method.
+            let wiped = vm.memoryStore.performNuclearReset()
             vm.resetSettingsToDefaults()
             vm.startNewConversation()
-            print("HALDEBUG-TESTCONSOLE: NUCLEAR_RESET — \(threads) threads, \(messages) messages deleted")
-            return "{\"status\":\"ok\",\"command\":\"NUCLEAR_RESET\",\"threadsDeleted\":\(threads),\"factsDeleted\":\(facts),\"messagesDeleted\":\(messages),\"newConversationId\":\"\(vm.conversationId)\"}"
+            print("HALDEBUG-TESTCONSOLE: NUCLEAR_RESET — full database wipe (fresh install), success=\(wiped)")
+            return "{\"status\":\"\(wiped ? "ok" : "error")\",\"command\":\"NUCLEAR_RESET\",\"freshInstall\":true,\"databaseWiped\":\(wiped),\"newConversationId\":\"\(vm.conversationId)\"}"
 
         } else if trimmed == "RESET_SELF_KNOWLEDGE" {
             // Targeted reset: wipes every self_knowledge row (reflections
