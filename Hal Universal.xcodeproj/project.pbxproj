@@ -118,6 +118,7 @@
 				85B3C5792EA943560060BCEC /* Sources */,
 				85B3C57A2EA943560060BCEC /* Frameworks */,
 				85B3C57B2EA943560060BCEC /* Resources */,
+				85B3C5FF2EA943560060BCEC /* Stamp build identity */,
 			);
 			buildRules = (
 			);
@@ -199,6 +200,36 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		85B3C5FF2EA943560060BCEC /* Stamp build identity */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(SRCROOT)/scripts/stamp_build_identity.sh",
+				"$(SRCROOT)/.git/HEAD",
+				"$(SRCROOT)/.git/refs/heads/main",
+				"$(SRCROOT)/Hal Universal/Hal_Source.txt",
+				"$(SRCROOT)/Hal Universal/HAL_GUIDE.md",
+			);
+			name = "Stamp build identity";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(DERIVED_FILE_DIR)/build-identity-stamped",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/stamp_build_identity.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		85B3C5792EA943560060BCEC /* Sources */ = {

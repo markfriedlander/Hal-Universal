@@ -1815,6 +1815,23 @@ class HalTestConsole: ObservableObject {
             print("HALDEBUG-TESTCONSOLE: RESET_SELF_KNOWLEDGE — \(deleted) rows deleted (reflections + traits)")
             return "{\"status\":\"ok\",\"command\":\"RESET_SELF_KNOWLEDGE\",\"rowsDeleted\":\(deleted)}"
 
+        } else if trimmed == "BUILD_INFO" {
+            // Ported from Hal 4 on 2026-09-11, same shape and same owner.
+            //
+            // Until today this app could not say which build it was running: the bundle
+            // said version 1.0 build 1 and always had. That turned out to matter the first
+            // time anyone compared this app against Hal 4 - the Mac was running a binary
+            // older than the source on disk, and the only reason it was caught is that one
+            // command happened to answer in an obsolete format. A comparison against a
+            // binary you cannot name means nothing in either direction.
+            //
+            // Same values the About screen shows, read from the same owner (BuildIdentity,
+            // block 71), so the screen and the wire cannot disagree.
+            let commit = BuildIdentity.commit.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            let branch = BuildIdentity.branch.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            let builtAt = BuildIdentity.builtAt.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            return "{\"status\":\"ok\",\"command\":\"BUILD_INFO\",\"releaseVersion\":\"\(jsonStringEscape(BuildIdentity.releaseVersion))\",\"buildNumber\":\"\(jsonStringEscape(BuildIdentity.buildNumber))\",\"commit\":\(commit),\"branch\":\(branch),\"builtAt\":\(builtAt),\"stamped\":\(BuildIdentity.isStamped),\"uncommittedChanges\":\(BuildIdentity.hasUncommittedChanges),\"treeStateUnknown\":\(BuildIdentity.treeStateUnknown),\"sentence\":\"\(jsonStringEscape(BuildIdentity.sentence))\"}"
+
         } else if trimmed == "GET_STATE" {
             writeStateJSON(vm: vm)
             if let data = try? Data(contentsOf: stateFile),

@@ -908,7 +908,7 @@ The same verbs work through the Developer API, RoboRunner, and the `hal` command
 <!-- BEGIN GENERATED COMMAND REFERENCE. Do not edit by hand.
      Regenerate with scripts/sync_command_reference.sh (reads CommandCatalog.all). -->
 
-*116 commands. Generated from the app's command catalog, so this list always matches the running interpreter. The same verbs work through all three doors (Developer API, RoboRunner, hal CLI). Commands marked **[Advanced]** change or delete data and are refused in Safe mode; switch to Advanced and add a trailing `--yes` (or `CONFIRM`) to run them.*
+*117 commands. Generated from the app's command catalog, so this list always matches the running interpreter. The same verbs work through all three doors (Developer API, RoboRunner, hal CLI). Commands marked **[Advanced]** change or delete data and are refused in Safe mode; switch to Advanced and add a trailing `--yes` (or `CONFIRM`) to run them.*
 
 ### Models & Downloads
 
@@ -1088,6 +1088,7 @@ The same verbs work through the Developer API, RoboRunner, and the `hal` command
 
 | Command | What it does |
 |---|---|
+| `BUILD_INFO` | Which build this actually is: the App Store release and build numbers, plus the git commit, branch and the moment it was compiled. Says plainly when a build carries no origin, and flags a binary built from a working tree with uncommitted changes. |
 | `CLEAR_LOGS` | Clear the in-memory runtime log buffer. |
 | `GET_LOGS:[:<n>]` | Return the last n runtime log lines, default 200. |
 | `GET_STATE` | Return a JSON snapshot of Hal's core runtime state. |

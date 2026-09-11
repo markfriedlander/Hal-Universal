@@ -50,6 +50,7 @@ FILES=(
   "Hal Universal/DocumentImport/PDFTier2VisionExtractor.swift"
   "Hal Universal/DocumentImport/TieredPDFExtractor.swift"
   "Hal Universal/DocumentImport/HTMLTextExtractor.swift"
+  "Hal Universal/BuildIdentity.swift"
 )
 
 OUT="Hal Universal/Hal_Source.txt"

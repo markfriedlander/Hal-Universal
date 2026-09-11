@@ -86,8 +86,9 @@ struct ModelCredit: Identifiable {
 // MARK: - The shared view
 
 /// The studio's About screen. Generic: it takes an app's identity and its list
-/// of acknowledgements and renders the same screen everywhere. Reads the version
-/// and build straight from the bundle so it can never drift from the real app.
+/// of acknowledgements and renders the same screen everywhere. Reads the version, the
+/// build and the build's origin through `BuildIdentity` (block 71) so the screen, the
+/// antenna and the real app can never drift apart.
 struct AboutView: View {
     let appName: String
     let tagline: String
@@ -105,12 +106,10 @@ struct AboutView: View {
     let models: [ModelCredit]
     let acknowledgements: [Acknowledgement]
 
-    private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-    }
-    private var build: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-    }
+    // The store's numbers and the build's origin both come from BuildIdentity (block 71),
+    // which is also what the antenna reads, so the screen and the wire cannot disagree.
+    // These used to be two private properties reading the bundle directly; a second reader
+    // of the same truth is the duplication this project keeps paying for.
 
     /// Grouped by license so identical terms sit together (all the MIT projects,
     /// then all the Apache ones), each group in the order the app declared them.
@@ -131,10 +130,19 @@ struct AboutView: View {
                     Text(tagline)
                         .font(.subheadline).italic()
                         .foregroundStyle(.secondary)
-                    Text("Version \(version) (\(build))")
+                    // The App Store's release and build numbers, unchanged and deliberately
+                    // left alone: they mean what a customer would quote in a review.
+                    Text("Version \(BuildIdentity.storeLine)")
                         .font(.caption).foregroundStyle(.tertiary)
                         .monospacedDigit()
                         .padding(.top, 2)
+                    // Where this build actually came from. Orange when the binary does not
+                    // match the commit it names, or when the build could not tell.
+                    Text(BuildIdentity.provenanceLine)
+                        .font(.caption2)
+                        .foregroundStyle(BuildIdentity.hasUncommittedChanges || BuildIdentity.treeStateUnknown ? Color.orange : Color.secondary)
+                        .monospaced()
+                        .textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
             }

@@ -146,6 +146,9 @@
 //  HTMLTextExtractor.swift
 //   70  HTML Text Extractor (tag-stripping readable text)
 //
+//  BuildIdentity.swift
+//   71  Build Identity (which commit this binary actually came from)
+//
 import SwiftUI
 import SharedModelStoreKit
 import Foundation
@@ -27109,6 +27112,23 @@ class HalTestConsole: ObservableObject {
             print("HALDEBUG-TESTCONSOLE: RESET_SELF_KNOWLEDGE — \(deleted) rows deleted (reflections + traits)")
             return "{\"status\":\"ok\",\"command\":\"RESET_SELF_KNOWLEDGE\",\"rowsDeleted\":\(deleted)}"
 
+        } else if trimmed == "BUILD_INFO" {
+            // Ported from Hal 4 on 2026-09-11, same shape and same owner.
+            //
+            // Until today this app could not say which build it was running: the bundle
+            // said version 1.0 build 1 and always had. That turned out to matter the first
+            // time anyone compared this app against Hal 4 - the Mac was running a binary
+            // older than the source on disk, and the only reason it was caught is that one
+            // command happened to answer in an obsolete format. A comparison against a
+            // binary you cannot name means nothing in either direction.
+            //
+            // Same values the About screen shows, read from the same owner (BuildIdentity,
+            // block 71), so the screen and the wire cannot disagree.
+            let commit = BuildIdentity.commit.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            let branch = BuildIdentity.branch.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            let builtAt = BuildIdentity.builtAt.map { "\"\(jsonStringEscape($0))\"" } ?? "null"
+            return "{\"status\":\"ok\",\"command\":\"BUILD_INFO\",\"releaseVersion\":\"\(jsonStringEscape(BuildIdentity.releaseVersion))\",\"buildNumber\":\"\(jsonStringEscape(BuildIdentity.buildNumber))\",\"commit\":\(commit),\"branch\":\(branch),\"builtAt\":\(builtAt),\"stamped\":\(BuildIdentity.isStamped),\"uncommittedChanges\":\(BuildIdentity.hasUncommittedChanges),\"treeStateUnknown\":\(BuildIdentity.treeStateUnknown),\"sentence\":\"\(jsonStringEscape(BuildIdentity.sentence))\"}"
+
         } else if trimmed == "GET_STATE" {
             writeStateJSON(vm: vm)
             if let data = try? Data(contentsOf: stateFile),
@@ -33988,8 +34008,9 @@ struct ModelCredit: Identifiable {
 // MARK: - The shared view
 
 /// The studio's About screen. Generic: it takes an app's identity and its list
-/// of acknowledgements and renders the same screen everywhere. Reads the version
-/// and build straight from the bundle so it can never drift from the real app.
+/// of acknowledgements and renders the same screen everywhere. Reads the version, the
+/// build and the build's origin through `BuildIdentity` (block 71) so the screen, the
+/// antenna and the real app can never drift apart.
 struct AboutView: View {
     let appName: String
     let tagline: String
@@ -34007,12 +34028,10 @@ struct AboutView: View {
     let models: [ModelCredit]
     let acknowledgements: [Acknowledgement]
 
-    private var version: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-    }
-    private var build: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-    }
+    // The store's numbers and the build's origin both come from BuildIdentity (block 71),
+    // which is also what the antenna reads, so the screen and the wire cannot disagree.
+    // These used to be two private properties reading the bundle directly; a second reader
+    // of the same truth is the duplication this project keeps paying for.
 
     /// Grouped by license so identical terms sit together (all the MIT projects,
     /// then all the Apache ones), each group in the order the app declared them.
@@ -34033,10 +34052,19 @@ struct AboutView: View {
                     Text(tagline)
                         .font(.subheadline).italic()
                         .foregroundStyle(.secondary)
-                    Text("Version \(version) (\(build))")
+                    // The App Store's release and build numbers, unchanged and deliberately
+                    // left alone: they mean what a customer would quote in a review.
+                    Text("Version \(BuildIdentity.storeLine)")
                         .font(.caption).foregroundStyle(.tertiary)
                         .monospacedDigit()
                         .padding(.top, 2)
+                    // Where this build actually came from. Orange when the binary does not
+                    // match the commit it names, or when the build could not tell.
+                    Text(BuildIdentity.provenanceLine)
+                        .font(.caption2)
+                        .foregroundStyle(BuildIdentity.hasUncommittedChanges || BuildIdentity.treeStateUnknown ? Color.orange : Color.secondary)
+                        .monospaced()
+                        .textSelection(.enabled)
                 }
                 .padding(.vertical, 4)
             }
@@ -35435,6 +35463,7 @@ nonisolated enum CommandCatalog {
 
         // State & Logs
         CommandDescriptor(verb: "SET_SAFETY", args: "<safe|advanced>", summary: "Set the Lab safety mode. Safe (default) refuses destructive verbs; Advanced allows them with a per-command confirmation (append --yes or CONFIRM).", category: .diagnostics, destructive: false),
+        CommandDescriptor(verb: "BUILD_INFO", args: nil, summary: "Which build this actually is: the App Store release and build numbers, plus the git commit, branch and the moment it was compiled. Says plainly when a build carries no origin, and flags a binary built from a working tree with uncommitted changes.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "GET_STATE", args: nil, summary: "Return a JSON snapshot of Hal's core runtime state.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "GET_LOGS", args: "[:<n>]", summary: "Return the last n runtime log lines, default 200.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "CLEAR_LOGS", args: nil, summary: "Clear the in-memory runtime log buffer.", category: .diagnostics, destructive: false),
@@ -38701,4 +38730,127 @@ enum HTMLTextExtractor {
 }
 
 // ==== LEGO END: 70 HTML Text Extractor (tag-stripping readable text) ====
+
+// ==== FILE: BuildIdentity.swift ====
+//
+//  BuildIdentity.swift
+//  Hal Universal
+//
+//  Ported from Hal 4 (its LEGO block 120) on 2026-09-11. Same reader, same rules, same
+//  stamping script. Nothing here was invented for this app.
+//
+
+import Foundation
+
+// ==== LEGO START: 71 Build Identity (which commit this binary actually came from) ====
+
+/// WHERE THIS BUILD CAME FROM.
+///
+/// **Why this exists (2026-09-11).** Hal Universal reported "version 1.0, build 1" and had
+/// reported exactly that since the first build, so no machine could say which build it was
+/// running. That became load-bearing the moment we began comparing this app against Hal 4:
+/// the Mac turned out to be running a binary older than the source on disk, and the only
+/// reason anyone noticed was that one command happened to answer in an obsolete format. A
+/// comparison against a binary you cannot identify cannot be read in either direction, so
+/// this is a precondition of that comparison rather than a convenience.
+///
+/// **Two different questions, kept apart on purpose.** `releaseVersion` and `buildNumber`
+/// are the App Store's numbers: what a customer would quote in a review. `commit`, `branch`
+/// and `builtAt` are the development-cycle facts, written in by
+/// `scripts/stamp_build_identity.sh` at build time. The script leaves the store's numbers
+/// alone deliberately, because conflating them would make them unreadable as store numbers.
+///
+/// **Mark's framing, carried over from Hal 4:** this belongs in About, visible to a user,
+/// because knowing precisely which version of a thing is speaking to you is the same
+/// promise the rest of the app makes. It is transparency, not only an instrument.
+///
+/// **An unstamped build says so.** Every accessor here can report "not recorded" and the
+/// sentence renders it. A build that cannot name its origin must say that out loud;
+/// omitting the line would let a mystery build read as a known one.
+///
+/// **One owner.** About used to read the bundle itself through two private properties.
+/// Those are gone: the antenna needs the same facts, and two readers of one truth is the
+/// duplication this project keeps paying for.
+enum BuildIdentity {
+
+    // MARK: - The App Store's numbers
+
+    /// `CFBundleShortVersionString` — the release number, e.g. "1.0".
+    static var releaseVersion: String {
+        string(for: "CFBundleShortVersionString") ?? "unknown"
+    }
+
+    /// `CFBundleVersion` — the build number the store counts, e.g. "1".
+    static var buildNumber: String {
+        string(for: "CFBundleVersion") ?? "unknown"
+    }
+
+    // MARK: - The development-cycle facts
+
+    /// The short commit hash, with " +uncommitted" appended when the working tree had
+    /// changes at build time. That suffix is the important half: a hash on a dirty tree
+    /// names a commit the binary does NOT match, which is the one case where a hash
+    /// actively misleads.
+    static var commit: String? { string(for: "HalGitCommit") }
+
+    /// The branch the build came off.
+    static var branch: String? { string(for: "HalGitBranch") }
+
+    /// When the build was produced, local time, e.g. "2026-09-11 12:21:02 EDT".
+    static var builtAt: String? { string(for: "HalBuiltAt") }
+
+    /// True when the binary does not match the commit it names.
+    static var hasUncommittedChanges: Bool {
+        commit?.contains("+uncommitted") ?? false
+    }
+
+    /// True when the build could not determine whether the tree was clean. Distinct from
+    /// `hasUncommittedChanges` on purpose: Hal 4's first stamping script collapsed "I could
+    /// not tell" into "dirty" and reported a clean tree as modified. An unanswered question
+    /// must not be able to pass itself off as an answer.
+    static var treeStateUnknown: Bool {
+        commit?.contains("+unknown-tree-state") ?? false
+    }
+
+    /// True when this build carries a real origin. False when it was built outside a git
+    /// checkout, or by something that skipped the stamping phase.
+    static var isStamped: Bool {
+        guard let c = commit else { return false }
+        return !c.hasPrefix("unknown")
+    }
+
+    // MARK: - For people
+
+    /// "1.0 (1)" — the store's answer, unchanged from what About showed before.
+    static var storeLine: String {
+        "\(releaseVersion) (\(buildNumber))"
+    }
+
+    /// "efaec8c on main, built 2026-09-11 12:21:02 EDT", or a plain statement that the
+    /// build does not know. Never nil, because "we don't know" is itself the answer.
+    static var provenanceLine: String {
+        guard let c = commit else { return "Build origin not recorded" }
+        var line = c
+        if let b = branch, b != "unknown", !b.isEmpty { line += " on \(b)" }
+        if let t = builtAt, !t.isEmpty { line += ", built \(t)" }
+        return line
+    }
+
+    /// One sentence, for a chat answer or a log line.
+    static var sentence: String {
+        "Version \(storeLine). \(provenanceLine)."
+    }
+
+    // MARK: - Reading
+
+    /// Empty strings are treated as absent. A key present but blank is a stamping failure,
+    /// and reporting it as a value would make that failure invisible.
+    private static func string(for key: String) -> String? {
+        guard let v = Bundle.main.infoDictionary?[key] as? String else { return nil }
+        let trimmed = v.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+}
+
+// ==== LEGO END: 71 Build Identity (which commit this binary actually came from) ====
 

@@ -145,6 +145,9 @@
 //  HTMLTextExtractor.swift
 //   70  HTML Text Extractor (tag-stripping readable text)
 //
+//  BuildIdentity.swift
+//   71  Build Identity (which commit this binary actually came from)
+//
 import SwiftUI
 import SharedModelStoreKit
 import Foundation

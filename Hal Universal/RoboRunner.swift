@@ -715,6 +715,7 @@ nonisolated enum CommandCatalog {
 
         // State & Logs
         CommandDescriptor(verb: "SET_SAFETY", args: "<safe|advanced>", summary: "Set the Lab safety mode. Safe (default) refuses destructive verbs; Advanced allows them with a per-command confirmation (append --yes or CONFIRM).", category: .diagnostics, destructive: false),
+        CommandDescriptor(verb: "BUILD_INFO", args: nil, summary: "Which build this actually is: the App Store release and build numbers, plus the git commit, branch and the moment it was compiled. Says plainly when a build carries no origin, and flags a binary built from a working tree with uncommitted changes.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "GET_STATE", args: nil, summary: "Return a JSON snapshot of Hal's core runtime state.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "GET_LOGS", args: "[:<n>]", summary: "Return the last n runtime log lines, default 200.", category: .diagnostics, destructive: false),
         CommandDescriptor(verb: "CLEAR_LOGS", args: nil, summary: "Clear the in-memory runtime log buffer.", category: .diagnostics, destructive: false),
