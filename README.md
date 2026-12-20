@@ -128,7 +128,7 @@ Hal Universal does not collect, store, or share any personal data. All inference
 
 For questions, feedback, or privacy concerns:
 **Mark Friedlander**
-📧 markfriedlander@yahoo.com
+📧 appsbymarkf@gmail.com
 
 See [support.html](support.html) for common questions.
 
